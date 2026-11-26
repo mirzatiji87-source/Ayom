@@ -27,7 +27,7 @@ Lansia rentan jadi korban penipuan finansial dan kesulitan mengoperasikan aplika
 
 ## Tech Stack
 
-- **Backend:** Laravel 11 (Breeze)
+- **Backend:** Laravel 12
 - **Frontend:** React + Inertia.js
 - **UI:** shadcn/ui, Tailwind CSS
 - **Database:** MySQL
