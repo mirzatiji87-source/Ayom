@@ -4,10 +4,13 @@ import {
     ShieldCheck,
     ListChecks,
     Receipt,
-    HeartPulse,
+    Bell,
+    Crown,
     ClipboardList,
     Wallet,
     UserPlus,
+    BarChart3,
+    MailPlus,
 } from "lucide-react";
 
 /**
@@ -47,10 +50,29 @@ export const NAV_ITEMS = [
         icon: Receipt,
     },
     {
-        label: "BPJS Keluarga",
-        mobileLabel: "BPJS",
-        routeName: "orang-tua.bpjs.index",
-        icon: HeartPulse,
+        label: "Paket Keluarga",
+        mobileLabel: "Paket",
+        routeName: "orang-tua.paket.index",
+        icon: Crown,
+    },
+    {
+        label: "Notifikasi",
+        mobileLabel: "Notif",
+        routeName: "orang-tua.notifikasi.index",
+        icon: Bell,
+        notifKey: "notifications",
+    },
+    {
+        label: "Laporan Mingguan",
+        mobileLabel: "Mingguan",
+        routeName: "orang-tua.laporan-mingguan",
+        icon: BarChart3,
+    },
+    {
+        label: "Undangan Anggota",
+        mobileLabel: "Undangan",
+        routeName: "orang-tua.undangan.index",
+        icon: MailPlus,
     },
     {
         label: "Laporan Status",

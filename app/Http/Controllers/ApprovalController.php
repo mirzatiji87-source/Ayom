@@ -114,6 +114,25 @@ class ApprovalController extends Controller
                 }
             }
 
+            /*
+             * Tagihan yang sama tidak boleh dibayar dua kali untuk
+             * periode yang sama. Jika tagihan sudah tercatat dibayar
+             * (misalnya lewat jalur lain) setelah permintaan ini
+             * dibuat, persetujuan diblokir; permintaan masih dapat
+             * ditolak untuk melepas reservasinya.
+             */
+            if (
+                $bill
+                && $transaction->type === 'bill_payment'
+                && $bill->alreadyPaidForCurrentPeriod()
+                && $bill->last_paid_at
+                && $transaction->created_at
+                && $transaction->created_at->lte($bill->last_paid_at)
+            ) {
+                return 'Tagihan ini sudah tercatat dibayar untuk periode ini. '
+                    . 'Persetujuan diblokir; Anda dapat menolaknya.';
+            }
+
             $wallet = $member->wallet()
                 ->lockForUpdate()
                 ->first();
@@ -122,10 +141,43 @@ class ApprovalController extends Controller
                 return 'Dompet pemilik transaksi tidak tersedia.';
             }
 
-            if (! $wallet->hasSufficientBalance(
-                (float) $transaction->amount
+            if ($wallet->isFrozen()) {
+                return 'Dompet pemilik transaksi sedang dibekukan darurat. '
+                    . 'Persetujuan diblokir sampai bekukan dibuka; '
+                    . 'permintaan masih dapat ditolak.';
+            }
+
+            $wallet->resetCountersIfNeeded();
+
+            $amount = (float) $transaction->amount;
+
+            /*
+             * Periksa ulang saat persetujuan, bukan hanya saat
+             * permintaan dibuat: saldo dan limit bisa berubah selama
+             * menunggu. Transaksi ini sendiri dikecualikan dari
+             * hitungan reservasi karena nominalnya yang sedang
+             * diperiksa. Tagihan wajib tidak dibatasi limit belanja,
+             * tetapi tetap harus tertutup saldo bebas.
+             */
+            if (! $wallet->hasSufficientAvailableBalance(
+                $amount,
+                $transaction->id
             )) {
                 return 'Saldo tidak lagi mencukupi untuk menyetujui transaksi.';
+            }
+
+            if ($transaction->type === 'expense') {
+                if (! $wallet->withinDailyLimit($amount, $transaction->id)) {
+                    return 'Persetujuan diblokir karena akan melewati batas '
+                        . 'belanja harian pemilik transaksi. Permintaan masih '
+                        . 'dapat ditolak atau disetujui di hari berikutnya.';
+                }
+
+                if (! $wallet->withinMonthlyLimit($amount, $transaction->id)) {
+                    return 'Persetujuan diblokir karena akan melewati batas '
+                        . 'belanja bulanan pemilik transaksi. Permintaan masih '
+                        . 'dapat ditolak atau disetujui di bulan berikutnya.';
+                }
             }
 
             $record->approve($actor);
@@ -203,7 +255,9 @@ class ApprovalController extends Controller
 
             $transaction->update(['status' => 'rejected']);
 
-            // Transaksi pending belum memotong saldo, jadi tidak perlu refund.
+            // Transaksi pending belum memotong saldo; mengubah
+            // statusnya menjadi rejected otomatis melepas reservasi
+            // saldo dan limit yang dipesannya.
             ActivityLog::record(
                 'reject_transaction',
                 $actor,

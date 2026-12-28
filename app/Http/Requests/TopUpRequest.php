@@ -14,7 +14,9 @@ class TopUpRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'amount' => ['required', 'numeric', 'min:1000'],
+            // Rupiah utuh: nominal desimal akan terpotong saat
+            // dikirim ke Midtrans sebagai gross_amount integer.
+            'amount' => ['required', 'integer', 'min:1000'],
         ];
     }
 }

@@ -43,7 +43,13 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => fn() => $request->session()->get('success'),
                 'error' => fn() => $request->session()->get('error'),
+                'risk_warning' => fn() => $request->session()->get('risk_warning'),
+                'invitation_url' => fn() => $request->session()->get('invitation_url'),
             ],
+
+            'unreadNotifications' => fn() => $user
+                ? $user->unreadNotifications()->count()
+                : 0,
 
             'pendingTasks' => fn() => $user
                 && $user->role === 'orang_tua'

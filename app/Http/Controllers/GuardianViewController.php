@@ -43,6 +43,7 @@ class GuardianViewController extends Controller
                 ->latest()
                 ->paginate(20),
             'bills' => $user->bills()->orderBy('next_due_date')->get(),
+            'savingsGoals' => $user->savingsGoals()->latest()->get(),
         ]);
     }
 }

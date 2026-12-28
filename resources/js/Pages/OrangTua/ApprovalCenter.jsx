@@ -83,6 +83,14 @@ function RequestCard({ request, index }) {
                             <p className="mt-3 break-words text-base text-slate-700">
                                 {trx?.description ?? 'Tanpa keterangan'}
                             </p>
+                            {trx?.risk_flag && (
+                                <p className="mt-3 rounded-2xl bg-rose-100 px-4 py-3 text-base font-semibold text-rose-900 ring-1 ring-rose-300">
+                                    Peringatan anti-penipuan: transaksi ini
+                                    ditandai tidak biasa. {trx.risk_reason}{" "}
+                                    Hubungi anggota keluarga sebelum
+                                    menyetujui.
+                                </p>
+                            )}
                         </div>
                     </div>
 

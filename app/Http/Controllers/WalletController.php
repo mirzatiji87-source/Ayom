@@ -179,7 +179,8 @@ class WalletController extends Controller
         $this->applyMidtransStatus(
             $transaction,
             $payload['transaction_status'] ?? null,
-            $payload['fraud_status'] ?? null
+            $payload['fraud_status'] ?? null,
+            (float) $grossAmount
         );
 
         return response()->json(['message' => 'OK']);
@@ -220,7 +221,8 @@ class WalletController extends Controller
         $this->applyMidtransStatus(
             $transaction,
             $status->transaction_status ?? null,
-            $status->fraud_status ?? null
+            $status->fraud_status ?? null,
+            isset($status->gross_amount) ? (float) $status->gross_amount : null
         );
 
         return response()->json(['status' => $transaction->fresh()->status]);
@@ -230,40 +232,108 @@ class WalletController extends Controller
      * Logic bersama dipakai baik oleh webhook maupun fallback verify -
      * biar gak dobel kode dan konsisten aturannya di satu tempat.
      */
-    protected function applyMidtransStatus(Transaction $transaction, ?string $transactionStatus, ?string $fraudStatus): void
-    {
-        if ($transaction->status !== 'pending') {
-            return;
-        }
-
+    protected function applyMidtransStatus(
+        Transaction $transaction,
+        ?string $transactionStatus,
+        ?string $fraudStatus,
+        ?float $paidAmount = null
+    ): void {
         $isSuccess = in_array($transactionStatus, ['capture', 'settlement'])
             && ($fraudStatus === null || $fraudStatus === 'accept');
 
         $isFailed = in_array($transactionStatus, ['deny', 'cancel', 'expire']);
 
-        if ($isSuccess) {
-            DB::transaction(function () use ($transaction) {
-                $recipient = $transaction->user;
+        if (! $isSuccess && ! $isFailed) {
+            return;
+        }
 
-                // Kalau si "pemilik" transaksi ini lansia/remaja -> masuk wallet pribadinya.
-                // Kalau orang_tua -> masuk pool keluarga (perilaku lama, tetap jalan).
-                if ($recipient && in_array($recipient->role, ['lansia', 'remaja'])) {
-                    $recipient->wallet()->increment('balance', (float) $transaction->amount);
-                } else {
-                    $family = Family::find($transaction->family_id);
-                    $family->topUp((float) $transaction->amount);
+        /*
+         * Klaim transaksi secara atomik: baris transaksi dikunci
+         * dan status pending diperiksa ulang di dalam transaksi DB.
+         * Webhook dan fallback verify yang datang bersamaan akan
+         * antre di lock ini; yang kedua melihat status sudah berubah
+         * dan berhenti, sehingga saldo tidak pernah terkredit dua
+         * kali untuk satu pembayaran (idempotent).
+         */
+        DB::transaction(function () use (
+            $transaction,
+            $isSuccess,
+            $paidAmount
+        ) {
+            $locked = Transaction::query()
+                ->lockForUpdate()
+                ->find($transaction->id);
+
+            if (! $locked || $locked->status !== 'pending') {
+                return;
+            }
+
+            if (! $isSuccess) {
+                $locked->update(['status' => 'rejected']);
+
+                return;
+            }
+
+            /*
+             * Nominal yang benar-benar dibayar harus sama dengan
+             * nominal transaksi yang dibuat Ayom. Jika berbeda,
+             * jangan kredit saldo; biarkan pending untuk ditinjau
+             * manual dan catat di log.
+             */
+            if (
+                $paidAmount !== null
+                && abs($paidAmount - (float) $locked->amount) > 0.01
+            ) {
+                Log::warning('Nominal top-up Midtrans tidak cocok', [
+                    'order_id' => $locked->midtrans_order_id,
+                    'expected' => (float) $locked->amount,
+                    'paid' => $paidAmount,
+                ]);
+
+                return;
+            }
+
+            $recipient = $locked->user;
+
+            // Kalau si "pemilik" transaksi ini lansia/remaja -> masuk wallet pribadinya.
+            // Kalau orang_tua -> masuk pool keluarga (perilaku lama, tetap jalan).
+            if ($recipient && in_array($recipient->role, ['lansia', 'remaja'])) {
+                $wallet = $recipient->wallet()->lockForUpdate()->first();
+
+                if (! $wallet) {
+                    Log::error('Top-up berhasil tetapi wallet penerima tidak ada', [
+                        'order_id' => $locked->midtrans_order_id,
+                        'user_id' => $recipient->id,
+                    ]);
+
+                    return;
                 }
 
-                $transaction->update(['status' => 'completed']);
+                $wallet->increment('balance', (float) $locked->amount);
+            } else {
+                $family = Family::query()
+                    ->lockForUpdate()
+                    ->find($locked->family_id);
 
-                ActivityLog::record('top_up', $transaction->user, $transaction->family, [
-                    'amount' => $transaction->amount,
-                    'midtrans_order_id' => $transaction->midtrans_order_id,
-                ]);
-            });
-        } elseif ($isFailed) {
-            $transaction->update(['status' => 'rejected']);
-        }
+                if (! $family) {
+                    Log::error('Top-up berhasil tetapi keluarga tidak ditemukan', [
+                        'order_id' => $locked->midtrans_order_id,
+                        'family_id' => $locked->family_id,
+                    ]);
+
+                    return;
+                }
+
+                $family->topUp((float) $locked->amount);
+            }
+
+            $locked->update(['status' => 'completed']);
+
+            ActivityLog::record('top_up', $locked->user, $locked->family, [
+                'amount' => $locked->amount,
+                'midtrans_order_id' => $locked->midtrans_order_id,
+            ]);
+        });
     }
 
     public function edit(User $user): Response
@@ -295,6 +365,12 @@ class WalletController extends Controller
      */
     public function allocate(Request $request, User $user): RedirectResponse
     {
+        if (! $user->wallet) {
+            return back()->withErrors([
+                'amount' => 'Dompet anggota ini belum tersedia.',
+            ]);
+        }
+
         $this->authorize('manage', $user->wallet);
 
         $request->validate([
@@ -308,16 +384,34 @@ class WalletController extends Controller
             ]);
         }
 
-        $family = $user->family;
         $amount = (float) $request->amount;
 
-        if (!$family->hasSufficientBalance($amount)) {
-            return back()->withErrors(['amount' => 'Saldo keluarga tidak cukup.']);
-        }
+        /*
+         * Saldo pool diperiksa ulang sambil mengunci baris keluarga
+         * dan wallet penerima, supaya dua alokasi bersamaan tidak
+         * bisa sama-sama lolos dan membuat pool negatif.
+         */
+        $error = DB::transaction(function () use ($user, $amount): ?string {
+            $family = Family::query()
+                ->lockForUpdate()
+                ->find($user->family_id);
 
-        DB::transaction(function () use ($family, $user, $amount) {
+            if (! $family) {
+                return 'Data keluarga tidak ditemukan.';
+            }
+
+            $wallet = $user->wallet()->lockForUpdate()->first();
+
+            if (! $wallet) {
+                return 'Dompet anggota ini belum tersedia.';
+            }
+
+            if (! $family->hasSufficientBalance($amount)) {
+                return 'Saldo keluarga tidak cukup.';
+            }
+
             $family->decrement('balance', $amount);
-            $user->wallet->increment('balance', $amount);
+            $wallet->increment('balance', $amount);
 
             Transaction::create([
                 'user_id' => $user->id,
@@ -330,7 +424,13 @@ class WalletController extends Controller
             ]);
 
             ActivityLog::record('allocate_balance', Auth::user(), $user, ['amount' => $amount]);
+
+            return null;
         });
+
+        if ($error !== null) {
+            return back()->withErrors(['amount' => $error]);
+        }
 
         return redirect()->back()->with('success', 'Saldo berhasil diisi ke ' . $user->name . '.');
     }

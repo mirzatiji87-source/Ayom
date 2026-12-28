@@ -27,6 +27,7 @@ class Bill extends Model
         'auto_pay',
         'is_active',
         'last_paid_at',
+        'auto_pay_last_reminded_at',
     ];
 
     protected $casts = [
@@ -35,6 +36,7 @@ class Bill extends Model
         'auto_pay' => 'boolean',
         'is_active' => 'boolean',
         'last_paid_at' => 'datetime',
+        'auto_pay_last_reminded_at' => 'datetime',
         'schedule_flagged_at' => 'datetime',
     ];
 
@@ -58,11 +60,6 @@ class Bill extends Model
     public function transactions(): HasMany
     {
         return $this->hasMany(Transaction::class);
-    }
-
-    public function bpjsProfiles(): HasMany
-    {
-        return $this->hasMany(BpjsProfile::class);
     }
 
     /**
@@ -100,6 +97,30 @@ class Bill extends Model
     }
 
     // ================= HELPERS =================
+
+    /** Apakah sudah ada permintaan pembayaran tagihan ini yang menunggu persetujuan. */
+    public function hasPendingPayment(): bool
+    {
+        return $this->transactions()
+            ->where('type', 'bill_payment')
+            ->where('status', 'pending')
+            ->exists();
+    }
+
+    /**
+     * Apakah tagihan ini sudah tercatat dibayar untuk periode
+     * berjalan. Pembayaran pertama boleh dilakukan lebih awal
+     * (sebelum jatuh tempo), tetapi setelah tercatat dibayar,
+     * pembayaran berikutnya baru boleh dilakukan saat jatuh tempo
+     * berikutnya tiba. Ini mencegah klik dobel membayar dua
+     * periode sekaligus tanpa sengaja.
+     */
+    public function alreadyPaidForCurrentPeriod(): bool
+    {
+        return $this->last_paid_at !== null
+            && $this->next_due_date !== null
+            && $this->next_due_date->gt(now()->startOfDay());
+    }
 
     /**
      * Perbarui jadwal setelah pembayaran tercatat selesai.

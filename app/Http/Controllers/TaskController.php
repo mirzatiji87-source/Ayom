@@ -6,6 +6,7 @@ use App\Http\Requests\StoreTaskRequest;
 use App\Models\ActivityLog;
 use App\Models\Task;
 use App\Models\User;
+use App\Services\PlanLimits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -18,8 +19,23 @@ class TaskController extends Controller
         /** @var User $actor */
         $actor = $request->user();
 
+        /*
+         * Misi selalu tercatat di keluarga remaja penerimanya.
+         * Untuk orang tua ini sama dengan keluarganya sendiri
+         * (sudah divalidasi di StoreTaskRequest); untuk admin yang
+         * membuat misi lintas keluarga, reward tetap diambil dari
+         * pool keluarga remaja tersebut, bukan keluarga admin.
+         */
+        $assignee = User::findOrFail($request->validated('assigned_to'));
+
+        $family = $assignee->family;
+
+        if ($family && ($error = PlanLimits::limitError($family, 'tasks'))) {
+            return back()->withErrors(['title' => $error])->withInput();
+        }
+
         $task = Task::create($request->validated() + [
-            'family_id' => $actor->family_id,
+            'family_id' => $assignee->family_id,
             'created_by' => $actor->id,
         ]);
 
@@ -62,13 +78,11 @@ class TaskController extends Controller
     {
         abort_unless($task->assigned_to === Auth::id(), 403);
 
-        abort_unless(
-            $task->status === 'open',
-            422,
-            'Misi ini sudah tidak berstatus open.'
-        );
-
-        $task->submit();
+        try {
+            $task->submit();
+        } catch (\RuntimeException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->back()->with(
             'success',
@@ -82,12 +96,6 @@ class TaskController extends Controller
         $actor = Auth::user();
 
         $this->authorizeOverTask($task);
-
-        abort_unless(
-            $task->status === 'submitted',
-            422,
-            'Misi belum disubmit.'
-        );
 
         try {
             $task->approve($actor);
@@ -114,10 +122,14 @@ class TaskController extends Controller
 
         $this->authorizeOverTask($task);
 
-        $task->reject(
-            $actor,
-            request('reason')
-        );
+        try {
+            $task->reject(
+                $actor,
+                request('reason')
+            );
+        } catch (\RuntimeException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->back()->with(
             'success',

@@ -1,6 +1,6 @@
 // resources/js/Pages/OrangTua/GuardianMemberDetail.jsx
-import { Head, Link, usePage } from "@inertiajs/react";
-import { Receipt, Settings, Wallet } from "lucide-react";
+import { Head, Link, router, usePage } from "@inertiajs/react";
+import { Receipt, Settings, Snowflake, Wallet } from "lucide-react";
 
 import OrangTuaLayout from "@/Layouts/OrangTuaLayout";
 import CreateBillDialog from "@/Components/OrangTua/CreateBillDialog";
@@ -21,7 +21,7 @@ import {
 import { formatDate, formatRupiah, initials } from "@/lib/ayom-theme";
 
 export default function GuardianMemberDetail() {
-    const { member, transactions, bills = [] } = usePage().props;
+    const { member, transactions, bills = [], savingsGoals = [] } = usePage().props;
     const wallet = member?.wallet;
 
     const rows = transactions?.data ?? [];
@@ -67,6 +67,38 @@ export default function GuardianMemberDetail() {
                         </div>
                     </div>
                 </Hero>
+
+                {/* TARGET TABUNGAN */}
+                {savingsGoals.length > 0 && (
+                    <section>
+                        <SectionHead
+                            title="Target Tabungan"
+                            desc={`Progres tabungan ${member?.name}.`}
+                        />
+                        <Panel>
+                            <ul className="space-y-4">
+                                {savingsGoals.map((goal) => (
+                                    <li key={goal.id}>
+                                        <div className="flex flex-wrap justify-between gap-2">
+                                            <span className="font-semibold">{goal.title}</span>
+                                            <span>
+                                                {formatRupiah(goal.saved_amount)} /{" "}
+                                                {formatRupiah(goal.target_amount)}
+                                                {goal.status === "completed" ? " — tercapai!" : ""}
+                                            </span>
+                                        </div>
+                                        <div className="mt-2 h-2.5 rounded-full bg-slate-100">
+                                            <div
+                                                className="h-2.5 rounded-full bg-emerald-600"
+                                                style={{ width: `${goal.progress_percent}%` }}
+                                            />
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        </Panel>
+                    </section>
+                )}
 
                 {/* TAGIHAN */}
                 <section>
@@ -160,6 +192,36 @@ export default function GuardianMemberDetail() {
                         <p className="mt-1 text-sm text-slate-600">
                             Transaksi di atas jumlah ini wajib disetujui sebelum diproses.
                         </p>
+
+                        {wallet?.is_frozen && (
+                            <div className="mt-4 rounded-2xl bg-sky-100 px-4 py-3 text-sky-950 ring-1 ring-sky-300">
+                                <p className="flex items-center gap-2 font-bold">
+                                    <Snowflake className="h-5 w-5" />
+                                    Dompet dibekukan darurat
+                                </p>
+                                <p className="mt-1 text-sm leading-6">
+                                    Transaksi keluar terblokir. Hubungi{" "}
+                                    {member?.name} untuk memastikan
+                                    keadaannya sebelum membuka bekukan.
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        router.put(
+                                            route(
+                                                "wallet.unfreeze",
+                                                member?.id,
+                                            ),
+                                            {},
+                                            { preserveScroll: true },
+                                        )
+                                    }
+                                    className="mt-3 rounded-2xl bg-sky-700 px-4 py-2.5 font-bold text-white hover:bg-sky-800"
+                                >
+                                    Buka bekukan dompet
+                                </button>
+                            </div>
+                        )}
 
                         <Link
                             href={route("wallet.limit.edit", member?.id)}

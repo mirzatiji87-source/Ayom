@@ -33,7 +33,7 @@ function BadgeCount({ count }) {
 }
 
 export default function BottomNav({ pendingApprovalCount = null }) {
-    const { pendingTasks = 0 } = usePage().props;
+    const { pendingTasks = 0, unreadNotifications = 0 } = usePage().props;
     const [moreOpen, setMoreOpen] = useState(false);
 
     const primaryItems = NAV_ITEMS.filter((item) =>
@@ -55,6 +55,10 @@ export default function BottomNav({ pendingApprovalCount = null }) {
 
         if (item.notifKey === "tasks") {
             return pendingTasks;
+        }
+
+        if (item.notifKey === "notifications") {
+            return unreadNotifications;
         }
 
         return 0;

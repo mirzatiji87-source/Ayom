@@ -418,7 +418,7 @@ function RemajaTransactions({ rows, links }) {
 
 /* ---------- Halaman transaksi ---------- */
 
-export default function Transactions({ transactions }) {
+export default function Transactions({ transactions, historyDays, hiddenCount = 0, planLabel }) {
     const { auth } = usePage().props;
     const isLansia = auth.user.role === "lansia";
 
@@ -428,6 +428,15 @@ export default function Transactions({ transactions }) {
     return (
         <>
             <Head title="Transaksi" />
+
+            {hiddenCount > 0 && (
+                <p className={`mx-auto mb-4 w-full max-w-3xl rounded-2xl bg-amber-50 px-4 py-3 font-medium text-amber-900 ring-1 ring-amber-200 ${isLansia ? "text-lg" : "text-sm"}`}>
+                    {hiddenCount} transaksi lama tidak ditampilkan karena
+                    paket {planLabel} menampilkan riwayat {historyDays} hari
+                    terakhir. Datanya tidak dihapus; naikkan paket keluarga
+                    untuk melihat lebih lama.
+                </p>
+            )}
 
             {isLansia ? (
                 <LansiaTransactions rows={rows} links={links} />

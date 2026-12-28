@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -14,6 +15,30 @@ class StoreDependentRequest extends FormRequest
 
     public function rules(): array
     {
+        /*
+         * Request ini dipakai untuk membuat akun anggota (store)
+         * dan mengubah data anggota (update). Saat update, yang
+         * diubah hanya nama/email/telepon/tanggal lahir, jadi
+         * password, role, dan family_id tidak boleh diwajibkan,
+         * dan email unik harus mengabaikan email anggota itu
+         * sendiri agar edit tanpa mengganti email tidak gagal.
+         */
+        $member = $this->route('user');
+
+        if ($member instanceof User) {
+            return [
+                'name' => ['required', 'string', 'max:255'],
+                'email' => [
+                    'required',
+                    'email',
+                    'max:255',
+                    Rule::unique('users', 'email')->ignore($member->id),
+                ],
+                'phone' => ['nullable', 'string', 'max:20'],
+                'date_of_birth' => ['nullable', 'date'],
+            ];
+        }
+
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],

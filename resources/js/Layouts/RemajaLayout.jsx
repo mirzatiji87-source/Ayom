@@ -7,7 +7,10 @@ import {
     ListChecks,
     History,
     ChevronDown,
+    ShieldCheck,
     ShoppingBag,
+    MessageCircleWarning,
+    PiggyBank,
 } from "lucide-react";
 
 import PageTransition from "@/Components/PageTransition";
@@ -34,6 +37,21 @@ const NAV_ITEMS = [
         label: "Riwayat",
         routeName: "transactions.index",
         icon: History,
+    },
+    {
+        label: "Kuis Anti-Penipuan",
+        routeName: "remaja.kuis-anti-penipuan",
+        icon: ShieldCheck,
+    },
+    {
+        label: "Simulasi Penipuan",
+        routeName: "remaja.simulasi-penipuan",
+        icon: MessageCircleWarning,
+    },
+    {
+        label: "Target Tabungan",
+        routeName: "remaja.target-tabungan.index",
+        icon: PiggyBank,
     },
 ];
 

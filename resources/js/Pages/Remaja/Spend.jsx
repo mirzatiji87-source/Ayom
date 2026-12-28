@@ -1,4 +1,4 @@
-import { Head, useForm, usePage } from "@inertiajs/react";
+import { Head, router, useForm, usePage } from "@inertiajs/react";
 import {
     AlertCircle,
     Bus,
@@ -8,6 +8,8 @@ import {
     GraduationCap,
     HeartPulse,
     Loader2,
+    ShieldAlert,
+    Snowflake,
     Package,
     ShoppingBag,
     UtensilsCrossed,
@@ -65,6 +67,7 @@ export default function Spend({ wallet, pendingExpenses = [] }) {
         amount: "",
         category: "makanan",
         description: "",
+        risk_confirmed: false,
     });
 
     const amount = Number(data.amount || 0);
@@ -168,6 +171,75 @@ export default function Spend({ wallet, pendingExpenses = [] }) {
                             {flash.success}
                         </span>
                     </div>
+                )}
+
+
+                {/* PERINGATAN ANTI-PENIPUAN: berhenti dulu */}
+                {flash?.risk_warning && (
+                    <div
+                        role="alert"
+                        className="rounded-3xl bg-rose-100 px-5 py-5 text-rose-950 ring-2 ring-rose-400"
+                    >
+                        <p className="flex items-center gap-2 text-xl font-extrabold">
+                            <ShieldAlert className="h-7 w-7 shrink-0" />
+                            Berhenti dulu, ini tidak biasa
+                        </p>
+                        <p className="mt-2 text-lg leading-7">
+                            {flash.risk_warning}
+                        </p>
+                        <button
+                            type="button"
+                            disabled={processing}
+                            onClick={() =>
+                                router.post(
+                                    route("transactions.store"),
+                                    { ...data, risk_confirmed: true },
+                                    {
+                                        preserveScroll: true,
+                                        onSuccess: () => reset(),
+                                    },
+                                )
+                            }
+                            className="mt-4 w-full rounded-2xl bg-rose-700 px-5 py-4 text-lg font-bold text-white hover:bg-rose-800 disabled:opacity-60"
+                        >
+                            Saya sudah memeriksa dan menghubungi keluarga,
+                            lanjutkan
+                        </button>
+                        <p className="mt-2 text-center text-base font-semibold">
+                            Kalau ragu, jangan lanjutkan. Uang Anda belum
+                            terpotong.
+                        </p>
+                    </div>
+                )}
+
+                {/* TOMBOL DARURAT BEKUKAN DOMPET */}
+                {wallet?.is_frozen ? (
+                    <div
+                        role="alert"
+                        className="flex items-start gap-3 rounded-3xl bg-sky-100 px-5 py-4 text-lg font-semibold text-sky-950 ring-1 ring-sky-300"
+                    >
+                        <Snowflake className="mt-0.5 h-7 w-7 shrink-0" />
+                        <span>
+                            Dompet Anda sedang dibekukan darurat. Uang Anda
+                            aman dan tidak bisa keluar. Hubungi keluarga
+                            untuk membuka bekukannya.
+                        </span>
+                    </div>
+                ) : (
+                    <button
+                        type="button"
+                        onClick={() =>
+                            router.post(
+                                route("wallet.freeze"),
+                                {},
+                                { preserveScroll: true },
+                            )
+                        }
+                        className="flex w-full items-center justify-center gap-2 rounded-3xl border-2 border-sky-300 bg-sky-50 px-5 py-4 text-lg font-bold text-sky-900 hover:bg-sky-100"
+                    >
+                        <Snowflake className="h-6 w-6" />
+                        Darurat: bekukan dompet saya
+                    </button>
                 )}
 
                 {/* SALDO */}

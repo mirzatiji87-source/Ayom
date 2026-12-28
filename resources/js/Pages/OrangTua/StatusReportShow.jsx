@@ -51,7 +51,6 @@ function displayValue(value, fallback = "Belum dicatat") {
 export default function StatusReportShow({
     report,
     followUps = [],
-    bpjsProfile = null,
     bills = [],
     pendingTransactions = [],
     official = {},
@@ -205,51 +204,6 @@ export default function StatusReportShow({
                     </div>
                 </section>
 
-                <section className={CARD}>
-                    <h2 className="font-bold text-slate-900">
-                        Data BPJS yang tercatat
-                    </h2>
-
-                    <p className="mt-1 text-sm leading-6 text-slate-500">
-                        Nomor peserta disamarkan. Informasi ini berasal dari
-                        catatan keluarga, bukan konfirmasi langsung dari BPJS
-                        Kesehatan.
-                    </p>
-
-                    {bpjsProfile ? (
-                        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                            <Fact
-                                label="Nama peserta"
-                                value={displayValue(bpjsProfile.participant_name)}
-                            />
-
-                            <Fact
-                                label="Nomor peserta"
-                                value={displayValue(bpjsProfile.masked_number)}
-                            />
-
-                            <Fact
-                                label="Kelas kepesertaan"
-                                value={displayValue(bpjsProfile.membership_class)}
-                            />
-
-                            <Fact
-                                label="Segmen"
-                                value={displayValue(bpjsProfile.segment)}
-                            />
-
-                            <Fact
-                                label="Status kepesertaan tercatat"
-                                value={displayValue(bpjsProfile.membership_status)}
-                            />
-                        </div>
-                    ) : (
-                        <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
-                            Belum ada profil BPJS yang tercatat untuk anggota
-                            ini.
-                        </p>
-                    )}
-                </section>
 
                 <section className={CARD}>
                     <div className="flex flex-wrap items-center justify-between gap-3">

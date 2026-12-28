@@ -6,6 +6,7 @@ import {
     LayoutDashboard,
     UserPlus,
     Users,
+    Crown,
 } from "lucide-react";
 import { Separator } from "@/Components/ui/separator";
 import {
@@ -56,6 +57,12 @@ const NAV_ITEMS = [
         routeName: "admin.status-reports.index",
         icon: ClipboardList,
         badgeKey: "pendingStatusReportsCount",
+    },
+    {
+        label: "Aktivasi Paket",
+        short: "Paket",
+        routeName: "admin.plan-activations.index",
+        icon: Crown,
     },
     {
         label: "Buat Akun Dependent",

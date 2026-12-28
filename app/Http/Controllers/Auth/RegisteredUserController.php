@@ -54,6 +54,10 @@ class RegisteredUserController extends Controller
         $user = DB::transaction(function () use ($request) {
             $family = Family::create([
                 'name' => 'Keluarga ' . $request->name,
+                // Keluarga baru: percobaan paket Keluarga 14 hari,
+                // tanpa kartu pembayaran di awal.
+                'plan' => 'gratis',
+                'trial_ends_at' => now()->addDays(14),
             ]);
 
             $user = User::create([

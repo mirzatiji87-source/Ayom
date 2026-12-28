@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\Bill;
-use App\Models\BpjsProfile;
 use App\Models\Family;
 use App\Models\MemberStatusReport;
 use App\Models\Transaction;
@@ -111,21 +110,6 @@ class LifeEventDemoSeeder extends Seeder
             ]
         );
 
-        BpjsProfile::firstOrCreate(
-            ['user_id' => $member->id],
-            [
-                'family_id' => $family->id,
-                'bill_id' => $bpjsBill->id,
-                'participant_name' => $member->name,
-                'participant_number' => '0000000000002',
-                'relationship_to_head' => 'Kakek',
-                'membership_class' => '3',
-                'segment' => 'DEMO',
-                'membership_status' => 'unknown',
-                'monthly_contribution' => 90_000,
-                'notes' => 'Profil peserta dummy untuk demonstrasi Ayom.',
-            ]
-        );
 
         // Riwayat simulasi tidak dibuat berulang.
         Transaction::firstOrCreate(

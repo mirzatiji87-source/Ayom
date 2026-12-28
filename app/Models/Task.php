@@ -90,51 +90,98 @@ class Task extends Model
 
     // ================= HELPERS =================
 
+    /*
+     * Semua transisi status misi mengunci baris misi dan memeriksa
+     * ulang status di dalam transaksi DB, supaya aksi bersamaan
+     * (misalnya approve dua kali) tidak bisa sama-sama lolos.
+     */
+
     public function submit(): void
     {
-        $this->update(['status' => 'submitted', 'submitted_at' => now()]);
+        DB::transaction(function () {
+            $task = static::query()->lockForUpdate()->findOrFail($this->id);
+
+            if ($task->status !== 'open') {
+                throw new \RuntimeException('Misi ini sudah tidak berstatus open.');
+            }
+
+            $task->update([
+                'status' => 'submitted',
+                'submitted_at' => now(),
+            ]);
+
+            $this->refresh();
+        });
     }
 
     public function approve(User $reviewer): void
-{
-    DB::transaction(function () use ($reviewer) {
-        $family = $this->family()->lockForUpdate()->first();
+    {
+        DB::transaction(function () use ($reviewer) {
+            $task = static::query()->lockForUpdate()->findOrFail($this->id);
 
-        if (! $family || $family->balance < $this->reward_amount) {
-            throw new \RuntimeException('Saldo keluarga tidak cukup untuk menyetujui misi ini.');
-        }
+            if ($task->status !== 'submitted') {
+                throw new \RuntimeException('Misi belum disubmit atau sudah diproses sebelumnya.');
+            }
 
-        $family->decrement('balance', $this->reward_amount);
+            $family = $task->family()->lockForUpdate()->first();
 
-        $this->update([
-            'status' => 'approved',
-            'reviewed_by' => $reviewer->id,
-            'reviewed_at' => now(),
-        ]);
+            if (! $family || $family->balance < $task->reward_amount) {
+                throw new \RuntimeException('Saldo keluarga tidak cukup untuk menyetujui misi ini.');
+            }
 
-        $this->assignee->wallet?->increment('balance', $this->reward_amount);
+            $wallet = $task->assignee?->wallet()->lockForUpdate()->first();
 
-        $this->transactions()->create([
-            'user_id' => $this->assigned_to,
-            'family_id' => $this->family_id,
-            'type' => 'allowance',
-            'category' => 'lainnya',
-            'amount' => $this->reward_amount,
-            'description' => 'Reward misi: ' . $this->title,
-            'status' => 'completed',
-            'approved_by' => $reviewer->id,
-            'approved_at' => now(),
-        ]);
-    });
-}
+            if (! $wallet) {
+                throw new \RuntimeException('Dompet remaja penerima reward tidak tersedia.');
+            }
+
+            $family->decrement('balance', $task->reward_amount);
+
+            $task->update([
+                'status' => 'approved',
+                'reviewed_by' => $reviewer->id,
+                'reviewed_at' => now(),
+            ]);
+
+            $wallet->increment('balance', $task->reward_amount);
+
+            $task->transactions()->create([
+                'user_id' => $task->assigned_to,
+                'family_id' => $task->family_id,
+                'type' => 'allowance',
+                'category' => 'lainnya',
+                'amount' => $task->reward_amount,
+                'description' => 'Reward misi: ' . $task->title,
+                'status' => 'completed',
+                'approved_by' => $reviewer->id,
+                'approved_at' => now(),
+            ]);
+
+            $this->refresh();
+        });
+    }
 
     public function reject(User $reviewer, ?string $reason = null): void
     {
-        $this->update([
-            'status' => 'rejected',
-            'reviewed_by' => $reviewer->id,
-            'reviewed_at' => now(),
-            'rejection_reason' => $reason,
-        ]);
+        DB::transaction(function () use ($reviewer, $reason) {
+            $task = static::query()->lockForUpdate()->findOrFail($this->id);
+
+            /*
+             * Misi yang sudah disetujui tidak boleh ditolak: reward
+             * sudah terkirim dan statusnya adalah catatan final.
+             */
+            if (! in_array($task->status, ['open', 'submitted'], true)) {
+                throw new \RuntimeException('Misi yang sudah diproses tidak dapat ditolak.');
+            }
+
+            $task->update([
+                'status' => 'rejected',
+                'reviewed_by' => $reviewer->id,
+                'reviewed_at' => now(),
+                'rejection_reason' => $reason,
+            ]);
+
+            $this->refresh();
+        });
     }
 }

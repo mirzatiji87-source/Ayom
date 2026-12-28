@@ -27,11 +27,15 @@ class Transaction extends Model
         'status',
         'approved_by',
         'approved_at',
+        'risk_flag',
+        'risk_reason',
+        'trusted_contact_id',
     ];
 
     protected $casts = [
         'amount' => 'decimal:2',
         'approved_at' => 'datetime',
+        'risk_flag' => 'boolean',
     ];
 
     // ================= RELATIONS =================
@@ -64,6 +68,11 @@ class Transaction extends Model
     public function approvalRequest(): HasOne
     {
         return $this->hasOne(ApprovalRequest::class);
+    }
+
+    public function trustedContact(): BelongsTo
+    {
+        return $this->belongsTo(TrustedContact::class);
     }
 
     // ================= SCOPES =================

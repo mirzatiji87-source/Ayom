@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\Family;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Services\PlanLimits;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
@@ -37,6 +38,12 @@ class UserManagementController extends Controller
         $actor = $request->user();
 
         $familyId = $actor->isAdmin() ? $request->family_id : $actor->family_id;
+
+        $family = $familyId ? Family::find($familyId) : null;
+
+        if ($family && ($error = PlanLimits::limitError($family, 'members'))) {
+            return back()->withErrors(['name' => $error])->withInput();
+        }
 
         $user = DB::transaction(function () use ($request, $actor, $familyId) {
             $user = User::create([

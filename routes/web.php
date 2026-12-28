@@ -1,15 +1,23 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\PlanActivationController as AdminPlanActivationController;
 use App\Http\Controllers\Admin\StatusReportController as AdminStatusReportController;
 use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\BillController;
-use App\Http\Controllers\BpjsProfileController;
 use App\Http\Controllers\ContactRequestController;
 use App\Http\Controllers\ExpenseChartController;
+use App\Http\Controllers\EducationController;
 use App\Http\Controllers\GuardianViewController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PlanController;
+use App\Http\Controllers\TrustedContactController;
+use App\Http\Controllers\WalletFreezeController;
 use App\Http\Controllers\LansiaDashboardController;
 use App\Http\Controllers\LansiaSpendController;
+use App\Http\Controllers\MemberInvitationController;
+use App\Http\Controllers\SavingsGoalController;
+use App\Http\Controllers\WeeklyReportController;
 use App\Http\Controllers\MemberStatusReportController;
 use App\Http\Controllers\OrangTuaDashboardController;
 use App\Http\Controllers\RemajaDashboardController;
@@ -79,6 +87,22 @@ Route::middleware('auth')->group(function () {
                 [AdminStatusReportController::class, 'verify']
             )->name('status-reports.verify');
 
+            // Aktivasi paket manual masa pilot.
+            Route::get(
+                '/aktivasi-paket',
+                [AdminPlanActivationController::class, 'index']
+            )->name('plan-activations.index');
+
+            Route::put(
+                '/aktivasi-paket/{family}/setujui',
+                [AdminPlanActivationController::class, 'approve']
+            )->name('plan-activations.approve');
+
+            Route::put(
+                '/aktivasi-paket/{family}/tolak',
+                [AdminPlanActivationController::class, 'reject']
+            )->name('plan-activations.reject');
+
             Route::put(
                 '/laporan-status/{report}/tolak',
                 [AdminStatusReportController::class, 'reject']
@@ -137,11 +161,23 @@ Route::middleware('auth')->group(function () {
             [BillController::class, 'destroy']
         )->name('bills.destroy');
 
-        // Profil BPJS anggota dan dokumen laporan.
+        // Buka bekukan dompet anggota (tombol darurat).
         Route::put(
-            '/members/{user}/bpjs',
-            [BpjsProfileController::class, 'upsert']
-        )->name('bpjs.upsert');
+            '/members/{user}/wallet/unfreeze',
+            [WalletFreezeController::class, 'unfreeze']
+        )->name('wallet.unfreeze');
+
+        // Kontak tepercaya keluarga.
+        Route::post(
+            '/trusted-contacts',
+            [TrustedContactController::class, 'store']
+        )->name('trusted-contacts.store');
+
+        Route::delete(
+            '/trusted-contacts/{trustedContact}',
+            [TrustedContactController::class, 'destroy']
+        )->name('trusted-contacts.destroy');
+
 
         Route::get(
             '/laporan-status/{report}/bukti',
@@ -189,6 +225,45 @@ Route::middleware('auth')->group(function () {
                 '/dashboard',
                 [OrangTuaDashboardController::class, 'index']
             )->name('dashboard');
+
+            // Paket langganan keluarga dan kontak tepercaya.
+            Route::get(
+                '/paket',
+                [PlanController::class, 'index']
+            )->name('paket.index');
+
+            Route::post(
+                '/paket/aktivasi',
+                [PlanController::class, 'requestActivation']
+            )->name('paket.request-activation');
+
+            // Notifikasi di dalam aplikasi.
+            Route::get(
+                '/notifikasi',
+                [NotificationController::class, 'index']
+            )->name('notifikasi.index');
+
+            Route::put(
+                '/notifikasi/baca-semua',
+                [NotificationController::class, 'markAllRead']
+            )->name('notifikasi.read-all');
+
+            // Laporan keluarga mingguan (paket Keluarga/Plus).
+            Route::get(
+                '/laporan-mingguan',
+                [WeeklyReportController::class, 'index']
+            )->name('laporan-mingguan');
+
+            // Undangan anggota keluarga dengan token.
+            Route::get(
+                '/undangan-anggota',
+                [MemberInvitationController::class, 'index']
+            )->name('undangan.index');
+
+            Route::post(
+                '/undangan-anggota',
+                [MemberInvitationController::class, 'store']
+            )->name('undangan.store');
 
             Route::put(
                 '/contact-requests/{contactRequest}/seen',
@@ -241,11 +316,6 @@ Route::middleware('auth')->group(function () {
                 [ApprovalController::class, 'reject']
             )->name('approval-center.reject');
 
-            // Ringkasan BPJS keluarga.
-            Route::get(
-                '/bpjs',
-                [BpjsProfileController::class, 'index']
-            )->name('bpjs.index');
 
             // Laporan perubahan status anggota keluarga.
             Route::get(
@@ -344,10 +414,41 @@ Route::middleware('auth')->group(function () {
                 '/jajan',
                 [RemajaDashboardController::class, 'spend']
             )->name('spend');
+
+            Route::get(
+                '/kuis-anti-penipuan',
+                [EducationController::class, 'quiz']
+            )->name('kuis-anti-penipuan');
+
+            Route::get(
+                '/simulasi-penipuan',
+                [EducationController::class, 'simulation']
+            )->name('simulasi-penipuan');
+
+            Route::get(
+                '/target-tabungan',
+                [SavingsGoalController::class, 'index']
+            )->name('target-tabungan.index');
+
+            Route::post(
+                '/target-tabungan',
+                [SavingsGoalController::class, 'store']
+            )->name('target-tabungan.store');
+
+            Route::post(
+                '/target-tabungan/{goal}/setor',
+                [SavingsGoalController::class, 'deposit']
+            )->name('target-tabungan.deposit');
         });
 
     // ---------- TRANSAKSI LANSIA + REMAJA ----------
     Route::middleware('role:lansia,remaja')->group(function () {
+        // Tombol darurat bekukan dompet sendiri.
+        Route::post(
+            '/wallet/freeze',
+            [WalletFreezeController::class, 'freeze']
+        )->name('wallet.freeze');
+
         Route::post(
             '/transactions',
             [TransactionController::class, 'store']
@@ -358,6 +459,14 @@ Route::middleware('auth')->group(function () {
             [TransactionController::class, 'index']
         )->name('transactions.index');
     });
+});
+
+// ---------- UNDANGAN ANGGOTA (tautan token) ----------
+Route::middleware('guest')->group(function () {
+    Route::get('/undangan/{token}', [MemberInvitationController::class, 'acceptForm'])
+        ->name('invitations.accept');
+    Route::post('/undangan/{token}', [MemberInvitationController::class, 'accept'])
+        ->name('invitations.accept.store');
 });
 
 // ---------- MIDTRANS WEBHOOK ----------

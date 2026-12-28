@@ -70,11 +70,6 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(Bill::class);
     }
 
-    public function bpjsProfile(): HasOne
-    {
-        return $this->hasOne(BpjsProfile::class);
-    }
-
     public function tasksAssigned(): HasMany
     {
         return $this->hasMany(Task::class, 'assigned_to');
@@ -93,6 +88,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function approvalRequestsReviewed(): HasMany
     {
         return $this->hasMany(ApprovalRequest::class, 'reviewed_by');
+    }
+
+    public function savingsGoals(): HasMany
+    {
+        return $this->hasMany(SavingsGoal::class);
     }
 
     public function activityLogs(): HasMany

@@ -15,10 +15,21 @@ class Family extends Model
         'name',
         'owner_id',
         'balance',
+        'plan',
+        'plan_expires_at',
+        'trial_ends_at',
+        'requested_plan',
+        'plan_requested_at',
+        'plan_reviewed_by',
+        'plan_reviewed_at',
     ];
 
     protected $casts = [
         'balance' => 'decimal:2',
+        'plan_expires_at' => 'datetime',
+        'trial_ends_at' => 'datetime',
+        'plan_requested_at' => 'datetime',
+        'plan_reviewed_at' => 'datetime',
     ];
 
     // ================= RELATIONS =================
@@ -61,6 +72,32 @@ class Family extends Model
     public function activityLogs(): HasMany
     {
         return $this->hasMany(ActivityLog::class);
+    }
+
+    public function trustedContacts(): HasMany
+    {
+        return $this->hasMany(TrustedContact::class);
+    }
+
+    public function planReviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'plan_reviewed_by');
+    }
+
+    public function savingsGoals(): HasMany
+    {
+        return $this->hasMany(SavingsGoal::class);
+    }
+
+    public function memberInvitations(): HasMany
+    {
+        return $this->hasMany(MemberInvitation::class);
+    }
+
+    /** Paket yang berlaku saat ini (termasuk masa percobaan/tenggang). */
+    public function effectivePlan(): string
+    {
+        return \App\Services\PlanLimits::effectivePlan($this);
     }
 
     // ================= HELPERS =================

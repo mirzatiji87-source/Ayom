@@ -8,6 +8,8 @@ use App\Models\ApprovalRequest;
 use App\Models\Bill;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\FamilyNotifier;
+use App\Services\PlanLimits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -28,6 +30,13 @@ class BillController extends Controller
 
     public function store(StoreBillRequest $request): RedirectResponse
     {
+        $target = User::find($request->validated('user_id'));
+        $family = $target?->family;
+
+        if ($family && ($error = PlanLimits::limitError($family, 'bills'))) {
+            return back()->withErrors(['name' => $error])->withInput();
+        }
+
         $bill = Bill::create(
             $request->validated() + ['created_by' => Auth::id()]
         );
@@ -127,6 +136,31 @@ class BillController extends Controller
             }
 
             /*
+             * Satu periode tagihan hanya boleh dibayar satu kali:
+             * tolak bila sudah ada permintaan pembayaran yang
+             * menunggu persetujuan, atau periode ini sudah tercatat
+             * dibayar dan jatuh tempo berikutnya belum tiba.
+             * Pemeriksaan ini di dalam lock baris tagihan, jadi klik
+             * dobel yang bersamaan pun tidak bisa lolos dua-duanya.
+             */
+            if ($lockedBill->hasPendingPayment()) {
+                return [
+                    'error' => 'Sudah ada permintaan pembayaran tagihan ini '
+                        . 'yang menunggu persetujuan keluarga.',
+                ];
+            }
+
+            if ($lockedBill->alreadyPaidForCurrentPeriod()) {
+                return [
+                    'error' => 'Tagihan ini sudah tercatat dibayar untuk '
+                        . 'periode ini. Pembayaran berikutnya dapat dilakukan '
+                        . 'saat jatuh tempo '
+                        . $lockedBill->next_due_date->translatedFormat('d F Y')
+                        . '.',
+                ];
+            }
+
+            /*
              * Orang tua tidak punya dompet pribadi:
              * tagihan dibayar dari saldo keluarga.
              */
@@ -189,9 +223,18 @@ class BillController extends Controller
                 return ['error' => 'Dompet belum tersedia.'];
             }
 
+            if ($wallet->isFrozen()) {
+                return [
+                    'error' => 'Dompet Anda sedang dibekukan darurat. '
+                        . 'Hubungi keluarga untuk membuka bekukannya.',
+                ];
+            }
+
             $amount = (float) $lockedBill->amount;
 
-            if (! $wallet->hasSufficientBalance($amount)) {
+            // Saldo yang sudah dipesan transaksi pending lain
+            // tidak boleh dipakai membayar tagihan ini.
+            if (! $wallet->hasSufficientAvailableBalance($amount)) {
                 return [
                     'error' => 'Saldo tidak cukup untuk membayar tagihan ini.',
                 ];
@@ -225,7 +268,7 @@ class BillController extends Controller
                     ]
                 );
 
-                return ['pending_approval' => true];
+                return ['pending_approval' => true, 'transaction' => $transaction];
             }
 
             Transaction::create([
@@ -263,6 +306,10 @@ class BillController extends Controller
         }
 
         if (! empty($result['pending_approval'])) {
+            if (! empty($result['transaction'])) {
+                FamilyNotifier::approvalRequested($result['transaction'], $user);
+            }
+
             return back()->with(
                 'success',
                 'Permintaan pembayaran simulasi menunggu persetujuan orang tua.'

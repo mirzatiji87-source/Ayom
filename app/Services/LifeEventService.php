@@ -280,11 +280,9 @@ class LifeEventService
             'reporter:id,name',
             'verifier:id,name',
             'subject:id,name,role,life_status',
-            'subject.bpjsProfile',
             'followUpItems',
         ]);
 
-        $profile = $report->subject?->bpjsProfile;
         $memberId = $report->member_user_id;
 
         $bills = $memberId
@@ -323,12 +321,6 @@ class LifeEventService
             'report' => $report,
             'followUps' => $report->followUpItems->sortBy('id')->values(),
 
-            'bpjsProfile' => $profile ? [
-                'masked_number' => $profile->maskedNumber(),
-                'membership_class' => $profile->membership_class,
-                'segment' => $profile->segment,
-                'membership_status' => $profile->membership_status,
-            ] : null,
 
             'bills' => $bills,
             'pendingTransactions' => $pendingTransactions,

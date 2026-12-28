@@ -169,11 +169,12 @@ function SidebarBody({
     onNavigate,
     pendingApprovalCount = null,
 }) {
-    const { pendingTasks = 0 } = usePage().props;
+    const { pendingTasks = 0, unreadNotifications = 0 } = usePage().props;
 
     const badgeCounts = {
         approval: pendingApprovalCount,
         tasks: pendingTasks,
+        notifications: unreadNotifications,
     };
 
     return (

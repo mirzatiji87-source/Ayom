@@ -20,7 +20,6 @@ const CARD = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
 export default function StatusReportShow({
     report,
     followUps = [],
-    bpjsProfile = null,
     bills = [],
     pendingTransactions = [],
     canVerify = false,
@@ -129,50 +128,6 @@ export default function StatusReportShow({
                     </div>
                 </section>
 
-                <section className={CARD}>
-                    <h2 className="font-bold text-slate-900">
-                        Ringkasan kepesertaan BPJS
-                    </h2>
-
-                    <p className="mt-1 text-sm leading-6 text-slate-500">
-                        Nomor peserta ditampilkan dalam bentuk tersamarkan.
-                        Informasi di Ayom tidak menggantikan verifikasi langsung
-                        kepada BPJS Kesehatan.
-                    </p>
-
-                    {bpjsProfile ? (
-                        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                            <Fact
-                                label="Nama peserta"
-                                value={bpjsProfile.participant_name}
-                            />
-
-                            <Fact
-                                label="Nomor peserta"
-                                value={
-                                    bpjsProfile.masked_number ?? "Belum dicatat"
-                                }
-                            />
-
-                            <Fact
-                                label="Kelas kepesertaan"
-                                value={bpjsProfile.membership_class}
-                            />
-
-                            <Fact label="Segmen" value={bpjsProfile.segment} />
-
-                            <Fact
-                                label="Status tercatat"
-                                value={bpjsProfile.membership_status}
-                            />
-                        </div>
-                    ) : (
-                        <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
-                            Belum ada profil BPJS yang tercatat untuk anggota
-                            ini.
-                        </p>
-                    )}
-                </section>
 
                 <section className={CARD}>
                     <h2 className="font-bold text-slate-900">
